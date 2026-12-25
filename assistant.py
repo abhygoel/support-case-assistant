@@ -1,11 +1,11 @@
-from typing import Literal
-
 import time
+from typing import Literal
 
 import numpy as np
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
+from simple_salesforce.exceptions import SalesforceExpiredSession
 
 from sf_case import connect, create_case
 from tracing import log, traced
@@ -93,6 +93,17 @@ def draft_reply(email: str, article: str) -> str:
 
 
 # ---------- Stage 4: save the case in Salesforce ----------
+_connection = None
+
+
+def get_connection(refresh: bool = False):
+    """Connect to Salesforce the first time, then reuse the same connection."""
+    global _connection
+    if _connection is None or refresh:
+        _connection = traced("sf_connect", connect)
+    return _connection
+
+
 def save_case(case: CaseInfo, email: str, reply: str, reply_sent: bool) -> str:
     status = "Approved (sending is simulated)" if reply_sent else "Not sent"
     description = (
@@ -100,55 +111,63 @@ def save_case(case: CaseInfo, email: str, reply: str, reply_sent: bool) -> str:
         f"Customer email:\n{email}\n\n"
         f"Draft reply ({status}):\n{reply or 'No reply drafted.'}"
     )
-    sf = traced("sf_connect", connect)
-    return traced(
-        "sf_create",
-        create_case,
-        sf=sf,
-        subject=case.summary[:255],
-        description=description,
-        priority=case.priority,
-    )
+    fields = dict(subject=case.summary[:255], description=description, priority=case.priority)
+    try:
+        return traced("sf_create", create_case, sf=get_connection(), **fields)
+    except SalesforceExpiredSession:
+        return traced("sf_create", create_case, sf=get_connection(refresh=True), **fields)
 
 
 # ---------- Run ----------
-email = "Hi, since this morning none of us can export the weekly report. We need it for Monday."
+EMAILS = [
+    "Hi, since this morning none of us can export the weekly report. We need it for Monday.",
+    "Hi, we were charged twice on our invoice this month. Can you refund the extra payment?",
+    "Quick question: can we change the layout of our dashboard? No rush.",
+]
 
-case = read_email(email)
-print(case.model_dump_json(indent=2))
 
-article, score = find_article(case.summary)
-log(
-    "search_result",
-    score=round(score, 3),
-    matched=article.split(":")[0] if article else None,
-)
-print("\nBest match score:", round(score, 3))
-print("Article:", article or "No good match found.")
+def handle(email: str):
+    print(f"\n========== New email ==========\n{email}\n")
 
-sent = False
-reply = ""
+    case = read_email(email)
+    print(case.model_dump_json(indent=2))
 
-if article is None:
-    print("\nNo reply drafted. Pass this case to a person.")
-else:
-    reply = draft_reply(email, article)
-    print("\n--- Draft reply ---")
-    print(reply)
-    answer = input("\nSend this reply? (yes/no): ").strip().lower()
-    if answer == "yes":
-        sent = True
-        print("Approved. (Pretend it was sent.)")
+    article, score = find_article(case.summary)
+    log(
+        "search_result",
+        score=round(score, 3),
+        matched=article.split(":")[0] if article else None,
+    )
+    print("\nBest match score:", round(score, 3))
+    print("Article:", article or "No good match found.")
+
+    sent = False
+    reply = ""
+
+    if article is None:
+        print("\nNo reply drafted. Pass this case to a person.")
     else:
-        print("Not sent.")
+        reply = draft_reply(email, article)
+        print("\n--- Draft reply ---")
+        print(reply)
+        answer = input("\nSend this reply? (yes/no): ").strip().lower()
+        if answer == "yes":
+            sent = True
+            print("Approved. (Pretend it was sent.)")
+        else:
+            print("Not sent.")
 
-start = time.perf_counter()
-case_id = save_case(case, email, reply, sent)
-log(
-    "case_saved",
-    case_id=case_id,
-    priority=case.priority,
-    reply_approved=sent,
-    seconds=round(time.perf_counter() - start, 2),
-)
-print(f"\nCreated Salesforce case: {case_id}")
+    start = time.perf_counter()
+    case_id = save_case(case, email, reply, sent)
+    log(
+        "case_saved",
+        case_id=case_id,
+        priority=case.priority,
+        reply_approved=sent,
+        seconds=round(time.perf_counter() - start, 2),
+    )
+    print(f"\nCreated Salesforce case: {case_id}")
+
+
+for email in EMAILS:
+    handle(email)

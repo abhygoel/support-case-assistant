@@ -22,13 +22,21 @@ export GEMINI_API_KEY="your-key-here"
 python3 assistant.py
 ```
 
-The model is set by the `MODEL` line at the top of `assistant.py`. To try another email, edit the `email` line near the bottom.
+The model is set by the `MODEL` line at the top of `assistant.py`. It processes the emails one by one and asks for approval whenever it drafts a reply. To try other emails, edit the `EMAILS` list near the bottom.
 
-The connection to Salesforce is in `sf_case.py`. It gets the access token from the Salesforce CLI when it runs, so no password or token is stored in the code.
+The connection to Salesforce is in `sf_case.py`. It gets the access token from the Salesforce CLI when it runs, so no password or token is stored in the code. The assistant connects once, reuses that connection for every case, and reconnects if the session expires.
+
+## Tracing
+
+`tracing.py` writes each run to `trace.jsonl`: how long each model call and Salesforce step took, token counts where available, the search score and whether the reply was approved. Email and reply text are not logged.
+
+Timing showed that connecting to Salesforce took about 3 seconds and creating a case under half a second, so the connection is now reused.
 
 ## Testing
 
 `eval_call.py` checks the classification step (priority and sentiment) against emails with expected answers, retries on temporary errors and reports token use.
+
+`eval_search.py` checks that each case summary finds the right help article, or none when no article covers it.
 
 What I learned:
 
