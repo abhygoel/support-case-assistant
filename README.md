@@ -1,27 +1,30 @@
 # Support Case Assistant
 
-A small Python project that takes a customer email and turns it into a support case, with a suggested reply that a person approves before it goes anywhere. It runs on the Google Gemini API with made-up data.
+A small Python project that takes a customer email and turns it into a support case, with a suggested reply that a person approves before it goes anywhere. It runs on the Google Gemini API, saves cases to a Salesforce developer org, and uses made-up data.
 
 ## What it does
 
 1. **Reads the email** and fills in priority, product and summary as structured output.
 2. **Finds the matching help article** using embeddings and a similarity score (RAG). If nothing matches well enough, no reply is drafted.
 3. **Drafts a reply** from that article only, then asks for approval (human in the loop). Sending is simulated.
-4. **Saves the case** to a local `cases.json` file, including whether the reply was approved.
+4. **Creates a Case in Salesforce** with the priority, the summary as the subject, and the customer email and draft reply in the description, marked as approved or not sent.
 
 ## How to run it
 
-You need Python 3 and your own Gemini API key.
+You need Python 3, your own Gemini API key, the Salesforce CLI and a Salesforce developer org.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install google-genai numpy pydantic
+pip install google-genai numpy pydantic simple-salesforce
+sf org login web --alias devorg
 export GEMINI_API_KEY="your-key-here"
 python3 assistant.py
 ```
 
 The model is set by the `MODEL` line at the top of `assistant.py`. To try another email, edit the `email` line near the bottom.
+
+The connection to Salesforce is in `sf_case.py`. It gets the access token from the Salesforce CLI when it runs, so no password or token is stored in the code.
 
 ## Testing
 
