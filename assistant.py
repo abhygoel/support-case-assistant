@@ -1,11 +1,14 @@
 from typing import Literal
 
+import time
+
 import numpy as np
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
 from sf_case import connect, create_case
+from tracing import log, traced
 
 client = genai.Client()
 MODEL = "gemini-3.1-flash-lite"
@@ -30,7 +33,9 @@ RULES = (
 
 
 def read_email(email: str) -> CaseInfo:
-    response = client.models.generate_content(
+    response = traced(
+        "read_email",
+        client.models.generate_content,
         model=MODEL,
         config=types.GenerateContentConfig(
             system_instruction=RULES,
@@ -55,7 +60,7 @@ article_vectors = np.array([e.values for e in article_result.embeddings])
 
 
 def find_article(question: str):
-    result = client.models.embed_content(model=EMBED_MODEL, contents=question)
+    result = traced("search", client.models.embed_content, model=EMBED_MODEL, contents=question)
     vector = np.array(result.embeddings[0].values)
     scores = article_vectors @ vector / (
         np.linalg.norm(article_vectors, axis=1) * np.linalg.norm(vector)
@@ -69,7 +74,9 @@ def find_article(question: str):
 
 # ---------- Stage 3: draft a reply and ask for approval ----------
 def draft_reply(email: str, article: str) -> str:
-    response = client.models.generate_content(
+    response = traced(
+        "draft_reply",
+        client.models.generate_content,
         model=MODEL,
         config=types.GenerateContentConfig(
             system_instruction=(
@@ -93,7 +100,15 @@ def save_case(case: CaseInfo, email: str, reply: str, reply_sent: bool) -> str:
         f"Customer email:\n{email}\n\n"
         f"Draft reply ({status}):\n{reply or 'No reply drafted.'}"
     )
-    return create_case(connect(), case.summary[:255], description, case.priority)
+    sf = traced("sf_connect", connect)
+    return traced(
+        "sf_create",
+        create_case,
+        sf=sf,
+        subject=case.summary[:255],
+        description=description,
+        priority=case.priority,
+    )
 
 
 # ---------- Run ----------
@@ -103,6 +118,11 @@ case = read_email(email)
 print(case.model_dump_json(indent=2))
 
 article, score = find_article(case.summary)
+log(
+    "search_result",
+    score=round(score, 3),
+    matched=article.split(":")[0] if article else None,
+)
 print("\nBest match score:", round(score, 3))
 print("Article:", article or "No good match found.")
 
@@ -122,5 +142,13 @@ else:
     else:
         print("Not sent.")
 
+start = time.perf_counter()
 case_id = save_case(case, email, reply, sent)
+log(
+    "case_saved",
+    case_id=case_id,
+    priority=case.priority,
+    reply_approved=sent,
+    seconds=round(time.perf_counter() - start, 2),
+)
 print(f"\nCreated Salesforce case: {case_id}")
