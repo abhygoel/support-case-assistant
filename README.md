@@ -11,26 +11,40 @@ A small Python project that takes a customer email and turns it into a support c
 
 ## How to run it
 
-You need Python 3, your own Gemini API key, the Salesforce CLI and a Salesforce developer org.
+You need Python 3, your own Gemini API key and a Salesforce developer org.
+
+### Set up the Salesforce login
+
+1. In Setup, open **External Client App Manager** and create a new app.
+2. Enable OAuth, add the scope **Manage user data via APIs (api)**, and enter any valid callback URL (this flow does not use it).
+3. Turn on **Client Credentials Flow**, then in the app's policies enable it again and choose a **Run As** user.
+4. Copy the consumer key, consumer secret and your My Domain address.
+
+In a real deployment, the Run As user should be a dedicated integration user with only the permissions it needs.
+
+### Run
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install google-genai numpy pydantic simple-salesforce
-sf org login web --alias devorg
 export GEMINI_API_KEY="your-key-here"
+export SF_CLIENT_ID="your-consumer-key"
+export SF_CLIENT_SECRET="your-consumer-secret"
+export SF_MY_DOMAIN="your-domain.develop.my.salesforce.com"
+python3 sf_token_test.py
 python3 assistant.py
 ```
 
 The model is set by the `MODEL` line at the top of `assistant.py`. It processes the emails one by one and asks for approval whenever it drafts a reply. To try other emails, edit the `EMAILS` list near the bottom.
 
-The connection to Salesforce is in `sf_case.py`. It gets the access token from the Salesforce CLI when it runs, so no password or token is stored in the code. The assistant connects once, reuses that connection for every case, and reconnects if the session expires.
+The connection to Salesforce is in `sf_case.py`. It requests an access token with the OAuth client credentials flow, reading the key and secret from environment variables, so no secret is stored in the code. The assistant connects once, reuses that connection for every case, and reconnects if the session expires.
 
 ## Tracing
 
 `tracing.py` writes each run to `trace.jsonl`: how long each model call and Salesforce step took, token counts where available, the search score and whether the reply was approved. Email and reply text are not logged.
 
-Timing showed that connecting to Salesforce took about 3 seconds and creating a case under half a second, so the connection is now reused.
+An earlier version logged in through the Salesforce CLI. Timing showed that connecting took about 3 seconds and creating a case under half a second, which is why the connection is reused.
 
 ## Testing
 

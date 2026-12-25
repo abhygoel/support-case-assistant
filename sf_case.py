@@ -1,28 +1,31 @@
-"""Connect to a Salesforce developer org through the CLI and create one test Case."""
-import json
-import subprocess
+"""Connect to Salesforce with an External Client App (client credentials) and create a Case."""
+import os
 
+import requests
 from simple_salesforce import Salesforce
-
-ORG_ALIAS = "devorg"
-
-
-def run_sf(*args: str) -> dict:
-    done = subprocess.run(
-        ["sf", *args, "--target-org", ORG_ALIAS, "--json"],
-        capture_output=True,
-        text=True,
-    )
-    if done.returncode != 0:
-        # Do not print stdout here: it could contain a secret.
-        raise SystemExit(f"'sf {' '.join(args)}' failed. Run 'sf org list' to check the '{ORG_ALIAS}' login.")
-    return json.loads(done.stdout)["result"]
 
 
 def connect() -> Salesforce:
-    instance_url = run_sf("org", "display")["instanceUrl"]
-    token = run_sf("org", "auth", "show-access-token")["accessToken"]
-    return Salesforce(instance_url=instance_url, session_id=token)
+    missing = [n for n in ("SF_CLIENT_ID", "SF_CLIENT_SECRET", "SF_MY_DOMAIN") if not os.environ.get(n)]
+    if missing:
+        raise SystemExit(f"Not set in this terminal: {', '.join(missing)}")
+
+    domain = os.environ["SF_MY_DOMAIN"].strip().removeprefix("https://").rstrip("/")
+    response = requests.post(
+        f"https://{domain}/services/oauth2/token",
+        data={
+            "grant_type": "client_credentials",
+            "client_id": os.environ["SF_CLIENT_ID"],
+            "client_secret": os.environ["SF_CLIENT_SECRET"],
+        },
+        timeout=30,
+    )
+    if not response.ok:
+        # The error reply holds no secrets, so it is safe to show.
+        raise SystemExit(f"Salesforce login failed ({response.status_code}): {response.text}")
+
+    body = response.json()
+    return Salesforce(instance_url=body["instance_url"], session_id=body["access_token"])
 
 
 def create_case(sf: Salesforce, subject: str, description: str, priority: str) -> str:
