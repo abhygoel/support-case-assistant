@@ -27,7 +27,7 @@ In a real deployment, the Run As user should be a dedicated integration user wit
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install google-genai numpy pydantic simple-salesforce
+pip install -r requirements.txt
 export GEMINI_API_KEY="your-key-here"
 export SF_CLIENT_ID="your-consumer-key"
 export SF_CLIENT_SECRET="your-consumer-secret"
@@ -39,6 +39,21 @@ python3 assistant.py
 The model is set by the `MODEL` line at the top of `assistant.py`. It processes the emails one by one and asks for approval whenever it drafts a reply. To try other emails, edit the `EMAILS` list near the bottom.
 
 The connection to Salesforce is in `sf_case.py`. It requests an access token with the OAuth client credentials flow, reading the key and secret from environment variables, so no secret is stored in the code. The assistant connects once, reuses that connection for every case, and reconnects if the session expires.
+
+## Web screen
+
+`app.py` is a Streamlit page: paste a customer email, check the case and the draft, edit the reply, then approve or reject. It is locked with a password.
+
+To run it locally, set the keys above, then:
+
+```bash
+export APP_PASSWORD="choose-a-long-password"
+streamlit run app.py
+```
+
+### Hosting
+
+It is deployed on Streamlit Community Cloud from this repository. The five values (`GEMINI_API_KEY`, `SF_CLIENT_ID`, `SF_CLIENT_SECRET`, `SF_MY_DOMAIN` and `APP_PASSWORD`) are entered in the app's Secrets settings, never in the code.
 
 ## Tracing
 
@@ -67,5 +82,8 @@ These are the learning exercises that led to the project.
 - `agent_call.py`: a hand-written tool loop with two tools
 
 ## Limits
+
+- The password screen does not limit guesses and is not real user management.
+- The trace log is a local file, so it should not be relied on to persist on the hosted app.
 
 - The help articles and emails are made up, and the test set is very small.
