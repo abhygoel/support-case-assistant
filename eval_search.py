@@ -4,7 +4,7 @@ from google import genai
 
 client = genai.Client()
 EMBED_MODEL = "gemini-embedding-001"
-MIN_SCORE = 0.6
+MIN_SCORE = 0.65
 
 # Same articles as assistant.py. If you change them there, change them here too.
 ARTICLES = {
@@ -24,6 +24,7 @@ TESTS = [
     ("Customer wants to cancel their subscription.", None),
     ("Customer asks how to update the credit card used for billing.", None),
     ("The mobile app crashes when uploading a photo.", None),
+    ("Customer needs help.", None),
 ]
 
 

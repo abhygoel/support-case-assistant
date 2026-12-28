@@ -32,19 +32,40 @@ if not st.session_state.get("signed_in"):
     st.stop()
 
 # Imported after the gate, so a visitor without the password triggers no model calls.
-from assistant import draft_reply, find_article, read_email, save_case
+from assistant import CaseInfo, draft_reply, find_article, read_email, save_case
 from tracing import log
+from triage import triage
 
 email = st.text_area("Customer email", height=150)
 
 if st.button("Process email", disabled=not email.strip()):
+    case, article, score, reply, why = None, None, None, "", None
     with st.spinner("Reading the email..."):
-        case = read_email(email)
-        article, score = find_article(case.summary)
-        log("search_result", score=round(score, 3), matched=article.split(":")[0] if article else None)
-        reply = draft_reply(email, article) if article else ""
+        try:
+            route = triage(email)
+            log("route", category=route.category)
+            if route.category == "unclear":
+                why = "unclear"
+            else:
+                case = read_email(email)
+                if route.category == "billing":
+                    why = "billing"
+                else:
+                    article, score = find_article(case.summary)
+                    log("search_result", score=round(score, 3), matched=article.split(":")[0] if article else None)
+                    if article:
+                        reply = draft_reply(email, article)
+                    else:
+                        why = "no help article"
+        except Exception as error:
+            log("processing_failed", error=type(error).__name__)
+            article, why = None, "system error"
+    if why:
+        if case is None:
+            case = CaseInfo(priority="Medium", product="Unknown", summary="Email not processed")
+        case.summary = f"[Needs a person: {why}] {case.summary}"
     # Streamlit reruns this file on every click, so keep the result in session_state.
-    st.session_state.pending = {"email": email, "case": case, "article": article, "score": score}
+    st.session_state.pending = {"email": email, "case": case, "article": article, "score": score, "why": why}
     st.session_state.reply = reply
     st.session_state.pop("saved", None)
 
@@ -69,8 +90,9 @@ if "pending" in st.session_state:
     st.write(f"**Summary:** {case.summary}")
 
     st.subheader("Help article")
-    st.write(item["article"] or "No good match found.")
-    st.caption(f"Match score: {item['score']:.3f}")
+    st.write(item["article"] or "None used.")
+    if item["score"] is not None:
+        st.caption(f"Match score: {item['score']:.3f}")
 
     if item["article"]:
         st.subheader("Draft reply")
@@ -79,7 +101,7 @@ if "pending" in st.session_state:
         approve.button("Approve", type="primary", on_click=save, args=(True,))
         reject.button("Reject", on_click=save, args=(False,))
     else:
-        st.warning("No reply drafted. A person needs to handle this one.")
+        st.warning(f"No reply drafted. A person needs to handle this one ({item['why']}).")
         st.button("Create case", on_click=save, args=(False,))
 
 if "saved" in st.session_state:

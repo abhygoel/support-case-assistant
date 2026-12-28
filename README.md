@@ -42,7 +42,7 @@ The connection to Salesforce is in `sf_case.py`. It requests an access token wit
 
 ## Triage and routing
 
-`triage.py` adds a triage step that sorts each email as technical, billing or unclear. Technical emails go to the specialist that searches the help articles and drafts a reply for approval. Billing and unclear emails, emails with no matching article, and failures while handling an email are saved as Cases marked "Needs a person". The web screen does not use triage yet.
+`triage.py` adds a triage step that sorts each email as technical, billing or unclear. Technical emails go to the specialist that searches the help articles and drafts a reply for approval. Billing and unclear emails, emails with no matching article, and failures while handling an email are saved as Cases marked "Needs a person". The web screen uses the same triage step.
 
 ```bash
 python3 triage.py

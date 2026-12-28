@@ -16,7 +16,7 @@ client = genai.Client(
 )
 MODEL = "gemini-3.1-flash-lite"
 EMBED_MODEL = "gemini-embedding-001"
-MIN_SCORE = 0.6
+MIN_SCORE = 0.65
 
 
 # ---------- Stage 1: read the email and fill in the case ----------
