@@ -10,7 +10,10 @@ from simple_salesforce.exceptions import SalesforceExpiredSession
 from sf_case import connect, create_case
 from tracing import log, traced
 
-client = genai.Client()
+# Every Gemini call gives up after 30 seconds and is tried at most 3 times.
+client = genai.Client(
+    http_options=types.HttpOptions(timeout=30_000, retry_options=types.HttpRetryOptions(attempts=3))
+)
 MODEL = "gemini-3.1-flash-lite"
 EMBED_MODEL = "gemini-embedding-001"
 MIN_SCORE = 0.6

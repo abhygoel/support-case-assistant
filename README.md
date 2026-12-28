@@ -40,6 +40,14 @@ The model is set by the `MODEL` line at the top of `assistant.py`. It processes 
 
 The connection to Salesforce is in `sf_case.py`. It requests an access token with the OAuth client credentials flow, reading the key and secret from environment variables, so no secret is stored in the code. The assistant connects once, reuses that connection for every case, and reconnects if the session expires.
 
+## Triage and routing
+
+`triage.py` adds a triage step that sorts each email as technical, billing or unclear. Technical emails go to the specialist that searches the help articles and drafts a reply for approval. Billing and unclear emails, emails with no matching article, and failures while handling an email are saved as Cases marked "Needs a person". The web screen does not use triage yet.
+
+```bash
+python3 triage.py
+```
+
 ## Web screen
 
 `app.py` is a Streamlit page: paste a customer email, check the case and the draft, edit the reply, then approve or reject. It is locked with a password.
