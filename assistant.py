@@ -169,5 +169,7 @@ def handle(email: str):
     print(f"\nCreated Salesforce case: {case_id}")
 
 
-for email in EMAILS:
-    handle(email)
+# Run the sample emails only for "python3 assistant.py", not when app.py imports this file.
+if __name__ == "__main__":
+    for email in EMAILS:
+        handle(email)

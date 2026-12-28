@@ -1,0 +1,6 @@
+streamlit
+google-genai
+pydantic
+numpy
+simple-salesforce
+requests
