@@ -2,3 +2,6 @@
 cases.json
 __pycache__/
 trace.jsonl
+
+desk_data/
+adapters/

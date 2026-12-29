@@ -89,6 +89,31 @@ These are the learning exercises that led to the project.
 - `rag_call.py`: a tiny RAG example
 - `agent_call.py`: a hand-written tool loop with two tools
 
+## Experiments on a Mac
+
+These run locally with made-up data and are not part of the hosted app.
+
+### Local model
+
+`eval_local.py` runs the five email tests on Gemma 4 through Ollama. It passed 5 of 5, at about 3.5 seconds per email, and no email left the machine.
+
+```bash
+ollama pull gemma4
+pip install ollama
+python3 eval_local.py
+```
+
+### Fine-tuning demo
+
+A small Qwen model (2.5, 0.5B, 4-bit) is trained with LoRA to answer with invented desk codes. On eight test emails it got 0 right before training and 8 right after. This is a small demo, not proof it would work on real tickets.
+
+```bash
+pip install "mlx-lm[train]"
+python3 finetune_data.py
+python3 -m mlx_lm lora --model mlx-community/Qwen2.5-0.5B-Instruct-4bit --train --data desk_data --iters 200 --batch-size 4 --num-layers 8 --mask-prompt --adapter-path adapters
+python3 finetune_test.py
+```
+
 ## Limits
 
 - The password screen does not limit guesses and is not real user management.
