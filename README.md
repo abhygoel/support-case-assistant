@@ -48,6 +48,10 @@ The connection to Salesforce is in `sf_case.py`. It requests an access token wit
 python3 triage.py
 ```
 
+## Draft check
+
+Every draft is checked by a second model call (`reflect.py`) for steps not in the help article, promised fix dates and refunds. A failing draft is rewritten once; if it fails again, the email goes to a person. `python3 reflect.py` tests the checker on one good and three bad replies (4 of 4 on the last run).
+
 ## Web screen
 
 `app.py` is a Streamlit page: paste a customer email, check the case and the draft, edit the reply, then approve or reject. It is locked with a password.

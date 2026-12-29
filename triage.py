@@ -6,8 +6,9 @@ from pydantic import BaseModel
 
 from assistant import (
     EMAILS, MODEL, CaseInfo, client,
-    draft_reply, find_article, read_email, save_case,
+    find_article, read_email, save_case,
 )
+from reflect import checked_draft
 from tracing import log, traced
 
 
@@ -61,7 +62,11 @@ def technical_agent(email: str):
         send_to_person(email, "no help article", case)
         return
 
-    reply = draft_reply(email, article)
+    reply = checked_draft(email, article)
+    if reply is None:
+        send_to_person(email, "draft failed the check", case)
+        return
+
     print(f"\n--- Draft reply ---\n{reply}")
     sent = input("\nSend this reply? (yes/no): ").strip().lower() == "yes"
     print(f"Case: {save_case(case, email, reply, sent)}")

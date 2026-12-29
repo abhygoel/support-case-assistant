@@ -32,7 +32,8 @@ if not st.session_state.get("signed_in"):
     st.stop()
 
 # Imported after the gate, so a visitor without the password triggers no model calls.
-from assistant import CaseInfo, draft_reply, find_article, read_email, save_case
+from assistant import CaseInfo, find_article, read_email, save_case
+from reflect import checked_draft
 from tracing import log
 from triage import triage
 
@@ -54,7 +55,9 @@ if st.button("Process email", disabled=not email.strip()):
                     article, score = find_article(case.summary)
                     log("search_result", score=round(score, 3), matched=article.split(":")[0] if article else None)
                     if article:
-                        reply = draft_reply(email, article)
+                        reply = checked_draft(email, article)
+                        if reply is None:
+                            reply, why = "", "draft failed the check"
                     else:
                         why = "no help article"
         except Exception as error:
@@ -94,7 +97,7 @@ if "pending" in st.session_state:
     if item["score"] is not None:
         st.caption(f"Match score: {item['score']:.3f}")
 
-    if item["article"]:
+    if item["article"] and not item["why"]:
         st.subheader("Draft reply")
         st.text_area("You can edit it before approving", key="reply", height=250)
         approve, reject = st.columns(2)
